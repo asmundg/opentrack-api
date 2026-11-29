@@ -130,4 +130,11 @@ class OpenTrackAPI:
         return self._request("GET", unit_url).json()
 
     def patch_unit(self, unit_url: str, **fields) -> None:
+        # Track result rows come back with weight "", which OpenTrack answers
+        # with a 500 when it is sent back. Omitting it leaves the weight as is.
+        if "results" in fields:
+            fields["results"] = [
+                {k: v for k, v in row.items() if not (k == "weight" and v == "")}
+                for row in fields["results"]
+            ]
         self._request("PATCH", unit_url, json=fields)
