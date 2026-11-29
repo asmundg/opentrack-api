@@ -20,7 +20,9 @@ def is_staggered(discipline: str) -> bool:
     return bool(re.match(r"^\d+x\d+m( stafett)?$", discipline))
 
 
-def lane_preference(lanes: int, staggered: bool = False) -> list[int]:
+def lane_preference(
+    lanes: int, staggered: bool = False, avoid: frozenset[int] | set[int] = frozenset()
+) -> list[int]:
     """Lane numbers in seeding preference order, fastest athlete first.
 
     Straight races draw the middle lanes first, working outwards and preferring
@@ -28,7 +30,12 @@ def lane_preference(lanes: int, staggered: bool = False) -> list[int]:
 
     Staggered races draw 5, 6, 7 first, then 3, 4, 8, then 1, 2, keeping the
     fastest off the tightest bends.
+
+    Lanes in ``avoid`` move to the end, so a heat only uses them when it needs
+    every other lane.
     """
     if staggered:
-        return [lane for lane in STAGGERED_LANE_ORDER if lane <= lanes]
-    return sorted(range(1, lanes + 1), key=lambda lane: (abs(2 * lane - lanes - 1), lane))
+        order = [lane for lane in STAGGERED_LANE_ORDER if lane <= lanes]
+    else:
+        order = sorted(range(1, lanes + 1), key=lambda lane: (abs(2 * lane - lanes - 1), lane))
+    return sorted(order, key=lambda lane: lane in avoid)
