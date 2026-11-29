@@ -148,15 +148,15 @@ class CompetitionCreator:
                 "Step 1/5: Competition '%s' already exists, resuming configuration",
                 details.slug,
             )
-            self._navigate_to_manage_page()
-            self._enable_entries()
         else:
             logger.info("Step 1/5: Creating basic competition...")
             self._create_basic_competition(details)
 
-        # Step 2: Configure advanced settings (hide from public)
-        logger.info("Step 2/5: Configuring advanced settings...")
-        self._configure_advanced_settings()
+        # Step 2: Venue, contact email and hide from public. OpenTrack only
+        # accepts the organiser terms once the required details are filled.
+        logger.info("Step 2/5: Configuring competition details...")
+        self._configure_details(details)
+        self._enable_entries()
 
         # Step 3: Configure display settings (website, entry link, points, hide results/competitors)
         logger.info("Step 3/5: Configuring display settings...")
@@ -230,24 +230,6 @@ class CompetitionCreator:
 
         logger.info("Found existing competition at %s", public_url)
         return True
-
-    def _navigate_to_manage_page(self) -> None:
-        """From the public competition page, navigate to the settings form.
-
-        ' Manage' lands on the manage dashboard; the settings form (Hide from
-        public, Display, Scoring tabs, etc.) and the 'Manage entries' link sit
-        one click further under 'Competition details'. Verifies we landed on a
-        page with the expected settings form.
-        """
-        page = self.page
-        page.get_by_role("link", name=" Manage").click()
-        page.wait_for_load_state("networkidle")
-        page.get_by_role("link", name="Competition details").first.click()
-        page.wait_for_load_state("networkidle")
-        # Assert we're on the settings form (has the advanced submit button)
-        page.locator('button[name="adv_submit"]').wait_for(
-            state="visible", timeout=30_000
-        )
 
     @screenshot_on_error
     def _enable_entries(self) -> None:
@@ -333,33 +315,39 @@ class CompetitionCreator:
         logger.debug("Submitting competition creation form")
         page.locator("#new-comp-form").get_by_role("button", name="Create", exact=True).click()
         page.wait_for_load_state("load")
-        errors = page.locator("#new-comp-form .errorlist")
-        if errors.count():
-            raise RuntimeError(f"OpenTrack rejected the form: {' '.join(errors.all_inner_texts())}")
+        self._raise_form_errors()
         page.wait_for_url(lambda url: "/x/new/" not in url, timeout=120_000)
 
-        # Wait for the post-create manage page
-        logger.debug("Waiting for post-create page")
-        page.get_by_role("link", name="Manage entries").wait_for(
-            state="visible", timeout=120_000
-        )
-
-        # Enable entries (delegates to the idempotent helper)
-        self._enable_entries()
-        logger.debug("Basic competition created and entries enabled")
-
-    def _configure_advanced_settings(self) -> None:
-        """Configure advanced settings - hide competition from public."""
+    @screenshot_on_error
+    def _configure_details(self, details: CompetitionDetails) -> None:
+        """Set venue and contact email, then hide the competition from public."""
         page = self.page
+        page.goto(self._expected_public_url(details) + "manage/")
+
+        if details.venue_search:
+            logger.debug("Selecting venue: %s", details.venue_search)
+            page.locator("#select2-id_venue-container").click()
+            page.get_by_role("searchbox").fill(details.venue_search)
+            highlighted_option = page.locator("li.select2-results__option--highlighted")
+            highlighted_option.wait_for(state="visible")
+            highlighted_option.click()
+        page.locator("#id_contact_details").fill(details.contact_email)
+        page.locator('button[name="submit"]').click()
+        page.wait_for_load_state("load")
+        self._raise_form_errors()
 
         logger.debug("Setting competition to hidden from public")
-        hide_checkbox = page.get_by_role("checkbox", name="Hide from public:")
-        if not hide_checkbox.is_checked():
-            hide_checkbox.check()
+        hide = page.locator("#id_is_demo")
+        if not hide.is_checked():
+            hide.check()
+            page.locator('button[name="adv_submit"]').click()
+            page.wait_for_load_state("load")
+            self._raise_form_errors()
 
-        logger.debug("Saving advanced settings")
-        page.locator('button[name="adv_submit"]').click(no_wait_after=True)
-        page.wait_for_load_state("networkidle")
+    def _raise_form_errors(self) -> None:
+        errors = self.page.locator(".errorlist")
+        if errors.count():
+            raise RuntimeError(f"OpenTrack rejected the form: {' '.join(errors.all_inner_texts())}")
 
     def _configure_display_settings(self, details: CompetitionDetails) -> None:
         """Configure display settings like website and entry links."""
