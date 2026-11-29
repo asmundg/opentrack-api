@@ -623,7 +623,7 @@ class AttemptConfig:
         """Get attempt configuration for a category."""
         age = get_category_age(category)
 
-        if age is not None and age <= 10:
+        if category.upper() == "FIFA" or (age is not None and age <= 10):
             # FIFA and rekrutt: 3 attempts, no cut
             return cls(attempts=3, field_cut=0)
         elif age is not None and age <= 12:

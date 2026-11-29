@@ -136,6 +136,10 @@ lanes outwards (4, 5, 3, 6, ...), bend races and relays keep the fastest off the
 tightest bends (5, 6, 7, ...), and distance races (600m, and 1500m up) start as
 a group at the kerb with everyone in lane 1. The 800m starts in lanes.
 
+In Tromsøhallen, pass `--avoid-lane 4`. Lane 4 is then drawn last, so a heat
+only uses it when it needs every other lane. Heats where every athlete is 11 or
+younger keep the normal order.
+
 ```bash
 opentrack admin set-implements <opentrack-url> schedule.csv
 ```
@@ -160,5 +164,10 @@ create → import-athletes → schedule → update-pbs → seed → set-implemen
 ### Reports
 
 ```bash
+opentrack reports start-lists <opentrack-url> --schedule schedule_events.csv
+opentrack reports field-cards <opentrack-url> --schedule schedule_events.csv
 opentrack reports competitors-by-club <opentrack-url>
 ```
+
+`--schedule` adds a page for each FIFA row, with the standard headers and no
+athletes, since FIFA is not on OpenTrack.

@@ -24,6 +24,7 @@ from reportlab.platypus import (
 
 # Import required functions from local modules - no fallbacks
 from .opentrack_utils import (
+    report_date_suffix,
     fetch_json_data,
     get_field_event_codes,
     is_field_event,
@@ -159,7 +160,7 @@ def create_field_cards(
             safe_meeting_name = re.sub(r"[^\w\s-]", "", safe_meeting_name)
             safe_meeting_name = re.sub(r"[\s-]+", "_", safe_meeting_name)
 
-            day_suffix = f"_day{day}" if day is not None else ""
+            day_suffix = report_date_suffix(meeting_date, day)
 
             if len(events_to_process) == 1:
                 event_code = events_to_process[0]["eventCode"]
@@ -171,7 +172,7 @@ def create_field_cards(
                     f"field_cards_multiple_{safe_meeting_name}{day_suffix}.pdf"
                 )
         else:
-            day_suffix = f"_day{day}" if day is not None else ""
+            day_suffix = report_date_suffix(meeting_date, day)
 
             if len(events_to_process) == 1:
                 event_code = events_to_process[0]["eventCode"]
@@ -579,12 +580,6 @@ def create_field_cards(
             )
 
         elements.append(Spacer(1, 0.3 * cm))
-
-        # Empty event: header has been emitted so refs can see something is
-        # scheduled at this time; skip the table layout and move on.
-        if not all_competitors:
-            elements.append(PageBreak())
-            continue
 
         # Don't sort competitors by bib - preserve the order from results
         # all_competitors.sort(key=lambda x: int(x['bib']))  # Removed - preserve original order

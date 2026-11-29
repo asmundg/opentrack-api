@@ -1,5 +1,7 @@
 import json
 import re
+from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 
@@ -229,3 +231,59 @@ def load_opentrack_data(input_source: str) -> dict[str, Any]:
         return fetch_json_data(input_source)
     else:
         return process_local_json(input_source)
+
+
+def report_date_suffix(meeting_date: str, day: int | None) -> str:
+    """Filename suffix naming the printed day: "_YYYY-MM-DD", or "_dayN" without a meet date."""
+    if meeting_date:
+        printed = date.fromisoformat(meeting_date) + timedelta(days=(day or 1) - 1)
+        return f"_{printed.isoformat()}"
+    return f"_day{day}" if day is not None else ""
+
+
+def add_schedule_only_events(data: dict[str, Any], schedule_csv: Path) -> None:
+    """Append the schedule's FIFA rows to ``data["events"]`` as events with no entries.
+
+    FIFA is not an OpenTrack class, so those rows never reach the competition.
+    Adding them here gives them the same printed pages as every other event,
+    with no athletes listed.
+    """
+    # Imported here: the admin package pulls in Playwright, which the other
+    # report helpers do not need.
+    from opentrack_admin.events import AttemptConfig, get_event_name, parse_event_schedule_csv
+    from opentrack_admin.sync import _to_api_event_code
+
+    for sched in parse_event_schedule_csv(schedule_csv):
+        if sched.category.upper() != "FIFA":
+            continue
+        code = _to_api_event_code(sched.event)
+        name = f"FIFA {get_event_name(sched.event)}"
+        event_id = f"FIFA-{code}"
+        start = sched.start_time.strftime("%H:%M")
+        data["events"].append(
+            {
+                "eventId": event_id,
+                "eventCode": code,
+                "name": name,
+                "category": "FIFA",
+                "day": 1,
+                "r1Time": start,
+                "rounds": "1",
+                "lanes": 8,
+                "maxFieldAttempts": AttemptConfig.for_category("FIFA").attempts,
+                "units": [
+                    {
+                        "id": event_id,
+                        "eventId": event_id,
+                        "eventCode": code,
+                        "eventName": name,
+                        "heat": 1,
+                        "heatName": "",
+                        "day": 1,
+                        "round": 1,
+                        "scheduledStartTime": start,
+                        "results": [],
+                    }
+                ],
+            }
+        )

@@ -1,6 +1,7 @@
 """Competition creation and management for OpenTrack."""
 
 import logging
+import re
 import tempfile
 from dataclasses import dataclass
 from datetime import date
@@ -147,15 +148,15 @@ class CompetitionCreator:
                 "Step 1/5: Competition '%s' already exists, resuming configuration",
                 details.slug,
             )
-            self._navigate_to_manage_page()
-            self._enable_entries()
         else:
             logger.info("Step 1/5: Creating basic competition...")
             self._create_basic_competition(details)
 
-        # Step 2: Configure advanced settings (hide from public)
-        logger.info("Step 2/5: Configuring advanced settings...")
-        self._configure_advanced_settings()
+        # Step 2: Venue, contact email and hide from public. OpenTrack only
+        # accepts the organiser terms once the required details are filled.
+        logger.info("Step 2/5: Configuring competition details...")
+        self._configure_details(details)
+        self._enable_entries()
 
         # Step 3: Configure display settings (website, entry link, points, hide results/competitors)
         logger.info("Step 3/5: Configuring display settings...")
@@ -230,24 +231,6 @@ class CompetitionCreator:
         logger.info("Found existing competition at %s", public_url)
         return True
 
-    def _navigate_to_manage_page(self) -> None:
-        """From the public competition page, navigate to the settings form.
-
-        ' Manage' lands on the manage dashboard; the settings form (Hide from
-        public, Display, Scoring tabs, etc.) and the 'Manage entries' link sit
-        one click further under 'Competition details'. Verifies we landed on a
-        page with the expected settings form.
-        """
-        page = self.page
-        page.get_by_role("link", name=" Manage").click()
-        page.wait_for_load_state("networkidle")
-        page.get_by_role("link", name="Competition details").first.click()
-        page.wait_for_load_state("networkidle")
-        # Assert we're on the settings form (has the advanced submit button)
-        page.locator('button[name="adv_submit"]').wait_for(
-            state="visible", timeout=30_000
-        )
-
     @screenshot_on_error
     def _enable_entries(self) -> None:
         """Enable entries for the competition. Idempotent.
@@ -300,45 +283,47 @@ class CompetitionCreator:
         """Navigate to competition creation and fill basic info."""
         page = self.page
 
-        # Navigate to competition creation. We may be on a 404 page (from the
-        # existence check) so go home first; the "Competitions" link lives in
-        # the logged-in homepage nav.
         logger.debug("Navigating to competition creation form")
-        self.session.goto_home()
-        page.get_by_role("link", name="Competitions").click()
-        page.get_by_role("button", name="New Competition ").click()
+        page.goto(f"{self.session.config.base_url.rstrip('/')}/en-gb/x/new/?country=NOR")
 
-        # Fill basic info
         logger.debug("Filling basic competition info")
-        page.get_by_role("textbox", name="* Full name:").click()
-        page.get_by_role("textbox", name="* Full name:").fill(details.name)
-
-        if details.short_name:
-            page.get_by_role("textbox", name="Short name:").fill(details.short_name)
-
-        # Dates
-        logger.debug("Setting dates: %s to %s", details.start_date, details.end_date)
-        page.get_by_role("textbox", name="* Date:").fill(details.start_date.isoformat())
-        if details.end_date and details.end_date != details.start_date:
-            page.get_by_role("textbox", name="Finish Date:").fill(
-                details.end_date.isoformat()
-            )
-        else:
-            page.get_by_role("textbox", name="Finish Date:").fill(
-                details.start_date.isoformat()
-            )
-
-        # Slug
-        logger.debug("Setting slug: %s", details.slug)
-        page.get_by_role("textbox", name="* Slug:").click()
-        page.get_by_role("textbox", name="* Slug:").fill(details.slug)
-
-        # Competition type
+        page.locator("#id_name").fill(details.name)
+        page.locator("#id_date").fill(details.start_date.isoformat())
         comp_type_value = COMPETITION_TYPES.get(details.competition_type, "TRACK")
-        logger.debug("Setting competition type: %s", comp_type_value)
-        page.get_by_label("Type:").select_option(comp_type_value)
+        page.locator("#id_competition_type").select_option(comp_type_value)
 
-        # Venue (Select2 search widget, shown once the type is track or indoor)
+        # The organiser select lists the organisations this account manages.
+        organiser = page.locator("#id_organiser option").filter(
+            has_text=re.compile(re.escape(details.organiser_search), re.I)
+        )
+        if organiser.count() != 1:
+            raise RuntimeError(
+                f"Expected one managed organiser matching {details.organiser_search!r}, "
+                f"found {organiser.count()}"
+            )
+        page.locator("#id_organiser").select_option(organiser.get_attribute("value"))
+        page.locator("#id_slug").fill(details.slug)
+
+        # Location is a required Google Places field that fills hidden lat/lng.
+        # ponytail: takes the first suggestion for the venue search term.
+        if not details.venue_search:
+            raise ValueError("--venue is required: it is also the competition location")
+        page.locator("#id_location").press_sequentially(details.venue_search, delay=50)
+        page.locator(".pac-item").first.click()
+        page.wait_for_function("document.querySelector('#id_lat').value !== ''", timeout=15_000)
+
+        logger.debug("Submitting competition creation form")
+        page.locator("#new-comp-form").get_by_role("button", name="Create", exact=True).click()
+        page.wait_for_load_state("load")
+        self._raise_form_errors()
+        page.wait_for_url(lambda url: "/x/new/" not in url, timeout=120_000)
+
+    @screenshot_on_error
+    def _configure_details(self, details: CompetitionDetails) -> None:
+        """Set venue and contact email, then hide the competition from public."""
+        page = self.page
+        page.goto(self._expected_public_url(details) + "manage/")
+
         if details.venue_search:
             logger.debug("Selecting venue: %s", details.venue_search)
             page.locator("#select2-id_venue-container").click()
@@ -346,51 +331,23 @@ class CompetitionCreator:
             highlighted_option = page.locator("li.select2-results__option--highlighted")
             highlighted_option.wait_for(state="visible")
             highlighted_option.click()
-
-        # Contact email
-        logger.debug("Setting contact email: %s", details.contact_email)
-        page.get_by_role("textbox", name="* Contact email:").click()
-        page.get_by_role("textbox", name="* Contact email:").fill(details.contact_email)
-
-        # Organiser (uses Select2 search widget)
-        logger.debug("Selecting organiser: %s", details.organiser_search)
-        page.locator("#select2-id_organiser-container").click()
-        searchbox = page.get_by_role("searchbox")
-        searchbox.fill(details.organiser_search)
-        # Wait for the highlighted option to appear and click it
-        highlighted_option = page.locator("li.select2-results__option--highlighted")
-        highlighted_option.wait_for(state="visible")
-        highlighted_option.click()
-
-        # Create the competition. OpenTrack's submit handler may do an AJAX
-        # round-trip rather than a classic form POST/redirect, so don't let
-        # Playwright block on navigation detection — wait for the post-create
-        # page element (the "Manage entries" link) explicitly instead.
-        logger.debug("Submitting competition creation form")
-        page.get_by_role("button", name="Create").nth(1).click(no_wait_after=True)
-
-        # Wait for the post-create manage page
-        logger.debug("Waiting for post-create page")
-        page.get_by_role("link", name="Manage entries").wait_for(
-            state="visible", timeout=120_000
-        )
-
-        # Enable entries (delegates to the idempotent helper)
-        self._enable_entries()
-        logger.debug("Basic competition created and entries enabled")
-
-    def _configure_advanced_settings(self) -> None:
-        """Configure advanced settings - hide competition from public."""
-        page = self.page
+        page.locator("#id_contact_details").fill(details.contact_email)
+        page.locator('button[name="submit"]').click()
+        page.wait_for_load_state("load")
+        self._raise_form_errors()
 
         logger.debug("Setting competition to hidden from public")
-        hide_checkbox = page.get_by_role("checkbox", name="Hide from public:")
-        if not hide_checkbox.is_checked():
-            hide_checkbox.check()
+        hide = page.locator("#id_is_demo")
+        if not hide.is_checked():
+            hide.check()
+            page.locator('button[name="adv_submit"]').click()
+            page.wait_for_load_state("load")
+            self._raise_form_errors()
 
-        logger.debug("Saving advanced settings")
-        page.locator('button[name="adv_submit"]').click(no_wait_after=True)
-        page.wait_for_load_state("networkidle")
+    def _raise_form_errors(self) -> None:
+        errors = self.page.locator(".errorlist")
+        if errors.count():
+            raise RuntimeError(f"OpenTrack rejected the form: {' '.join(errors.all_inner_texts())}")
 
     def _configure_display_settings(self, details: CompetitionDetails) -> None:
         """Configure display settings like website and entry links."""

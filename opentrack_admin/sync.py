@@ -293,10 +293,23 @@ def parse_track_lane_csv(path: Path) -> dict[tuple[str, str], list[int]]:
     return lanes
 
 
+# Heats where every athlete is this age or younger may use avoided lanes.
+AVOIDED_LANES_EXEMPT_MAX_AGE = 11
+
+
+def lanes_to_avoid(results: list[dict], avoid: set[int] | frozenset[int]) -> set[int]:
+    """The avoided lanes that apply to a heat, judged by each athlete's own age class."""
+    ages = [get_category_age(r.get("category") or "") for r in results]
+    if all(age is not None and age <= AVOIDED_LANES_EXEMPT_MAX_AGE for age in ages):
+        return set()
+    return set(avoid)
+
+
 def draw_lanes(
     api: OpenTrackAPI,
     comp_id: str,
     track_lanes: dict[tuple[str, str], list[int]] | None = None,
+    avoid_lanes: frozenset[int] = frozenset(),
 ) -> tuple[int, list[tuple[str, str]]]:
     """Assign track lanes by seeding performance.
 
@@ -309,6 +322,9 @@ def draw_lanes(
     ``track_lanes`` (from :func:`parse_track_lane_csv`) constrains the heats it
     covers to the planned lanes, so hurdle setups and block starts keep their
     gutter lanes. Seeding still decides who gets which lane within a band.
+
+    ``avoid_lanes`` are drawn last in heats with an athlete older than
+    ``AVOIDED_LANES_EXEMPT_MAX_AGE`` (see :func:`lanes_to_avoid`).
 
     Returns ``(units_updated, errors)`` where ``errors`` is ``(label, message)``.
     """
@@ -346,8 +362,13 @@ def draw_lanes(
                     if len(results) > len(lanes):
                         errors.append((label, f"{len(results)} athletes for {len(lanes)} lanes"))
                         continue
+                    heat_lanes = lane_preference(
+                        int(event.get("lanes") or 8),
+                        staggered=is_staggered(discipline),
+                        avoid=lanes_to_avoid(results, avoid_lanes),
+                    )
                     ordered = _by_seed_time(results)
-                    for lane, row in zip(lanes, ordered):
+                    for lane, row in zip(heat_lanes, ordered):
                         row["lane"] = lane
 
                 api.patch_unit(unit_ref["url"], results=results)

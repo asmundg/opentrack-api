@@ -2,7 +2,7 @@
 
 from shared.lanes import is_staggered, lane_preference
 
-from .sync import parse_seed_performance
+from .sync import lanes_to_avoid, parse_seed_performance
 
 
 def test_lane_preference_works_outwards_from_the_middle():
@@ -58,3 +58,18 @@ def test_fastest_gets_the_middle_lane_and_unseeded_go_outside():
     )
     lanes = dict(zip([r["bib"] for r in ordered], lane_preference(8)))
     assert lanes == {"23": 4, "15": 5, "17": 3, "26": 6}
+
+
+def test_avoided_lanes_are_drawn_last():
+    assert lane_preference(8, avoid={4}) == [5, 3, 6, 2, 7, 1, 8, 4]
+    assert lane_preference(8, staggered=True, avoid={4}) == [5, 6, 7, 3, 8, 1, 2, 4]
+
+
+def test_heats_of_ten_and_eleven_year_olds_may_use_avoided_lanes():
+    def rows(*categories):
+        return [{"category": c} for c in categories]
+
+    assert lanes_to_avoid(rows("J6", "G10", "J11"), {4}) == set()
+    assert lanes_to_avoid(rows("G11", "J12"), {4}) == {4}
+    assert lanes_to_avoid(rows("G17", "KS"), {4}) == {4}
+    assert lanes_to_avoid(rows("G10"), set()) == set()

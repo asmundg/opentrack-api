@@ -243,9 +243,7 @@ class OpenTrackSession:
         if not username or not password:
             raise ValueError("Username and password are required. Set OPENTRACK_USERNAME and OPENTRACK_PASSWORD env vars.")
 
-        # Navigate to home and click login
-        self.page.goto(self.config.base_url)
-        self.page.get_by_role("link", name="Login / Sign Up").click()
+        self.page.goto(f"{self.config.base_url.rstrip('/')}/accounts/login/")
         
         # Fill login form
         self.page.get_by_role("textbox", name="Email").click()
