@@ -164,5 +164,10 @@ create → import-athletes → schedule → update-pbs → seed → set-implemen
 ### Reports
 
 ```bash
+opentrack reports start-lists <opentrack-url> --schedule schedule_events.csv
+opentrack reports field-cards <opentrack-url> --schedule schedule_events.csv
 opentrack reports competitors-by-club <opentrack-url>
 ```
+
+`--schedule` adds a page for each FIFA row, with the standard headers and no
+athletes, since FIFA is not on OpenTrack.

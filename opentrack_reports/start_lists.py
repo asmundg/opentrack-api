@@ -455,12 +455,12 @@ def create_start_lists(
 
             sorted_heats = sorted(event_data["heats"].items(), key=get_heat_sort_key)
 
-            # If the event has no entries at all, every heat is empty. Emit
-            # just the event-name header so the page still tells refs that
-            # something is scheduled at this time (instead of a blank page
-            # with only the start time line).
+            # An event with no entries (an empty heat, or a FIFA row from the
+            # schedule) still gets its name and the column headers, so the
+            # page shows what runs at this time.
             if not any(competitors for _, competitors in sorted_heats):
                 elements.append(Paragraph(event_name, category_style))
+                elements.append(_start_list_table([START_LIST_HEADER]))
                 elements.append(Spacer(1, 0.4 * cm))
                 continue
 
@@ -520,9 +520,7 @@ def create_start_lists(
                     )
 
                     # Create table data with headers (Norwegian)
-                    table_data = [
-                        ["Bane", "Nr", "Navn", "Klubb", "Klasse", "PB", "SB"]
-                    ]
+                    table_data = [START_LIST_HEADER]
 
                     for competitor_info in sorted_competitors:
                         lane = str(competitor_info["lane"])
@@ -544,48 +542,7 @@ def create_start_lists(
 
                         table_data.append([lane, bib, Paragraph(name, cell_style), Paragraph(club, cell_style), category, pb, sb])
 
-                    # Create table with styling for this specific heat
-                    table = Table(
-                        table_data,
-                        colWidths=[
-                            1.2 * cm,
-                            1.2 * cm,
-                            5 * cm,
-                            4 * cm,
-                            2 * cm,
-                            1.5 * cm,
-                            1.5 * cm,
-                        ],
-                    )
-                    table.setStyle(
-                        TableStyle(
-                            [
-                                # Header row styling
-                                ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
-                                ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
-                                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
-                                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                                ("FONTSIZE", (0, 0), (-1, 0), 9),
-                                ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
-                                # Header outline box only
-                                ("BOX", (0, 0), (-1, 0), 1, colors.black),
-                                # Data rows styling
-                                ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-                                ("FONTSIZE", (0, 1), (-1, -1), 8),
-                                (
-                                    "ROWBACKGROUNDS",
-                                    (0, 1),
-                                    (-1, -1),
-                                    [colors.beige, colors.white],
-                                ),
-                                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                                ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-                                ("TOPPADDING", (0, 0), (-1, -1), 3),
-                                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                            ]
-                        )
-                    )
+                    table = _start_list_table(table_data)
 
                     elements.append(table)
                     elements.append(Spacer(1, 0.4 * cm))
@@ -606,6 +563,56 @@ def create_start_lists(
     doc.build(elements, onFirstPage=add_page_number, onLaterPages=add_page_number)
 
     print(f"Start lists saved to {output_filename}")
+
+
+
+START_LIST_HEADER = ["Bane", "Nr", "Navn", "Klubb", "Klasse", "PB", "SB"]
+
+
+def _start_list_table(table_data: list[list]) -> Table:
+    """A start-list table: the header row, then one row per athlete."""
+    table = Table(
+        table_data,
+        colWidths=[
+            1.2 * cm,
+            1.2 * cm,
+            5 * cm,
+            4 * cm,
+            2 * cm,
+            1.5 * cm,
+            1.5 * cm,
+        ],
+    )
+    table.setStyle(
+        TableStyle(
+            [
+                # Header row styling
+                ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 9),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
+                # Header outline box only
+                ("BOX", (0, 0), (-1, 0), 1, colors.black),
+                # Data rows styling
+                ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+                ("FONTSIZE", (0, 1), (-1, -1), 8),
+                (
+                    "ROWBACKGROUNDS",
+                    (0, 1),
+                    (-1, -1),
+                    [colors.beige, colors.white],
+                ),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]
+        )
+    )
+    return table
 
 
 def detect_track_event(data: dict[str, Any]) -> str:

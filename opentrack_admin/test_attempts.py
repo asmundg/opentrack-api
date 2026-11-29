@@ -24,6 +24,11 @@ def test_recruit_ball_throw_uses_three_attempts_no_cut():
     assert (cfg.attempts, cfg.field_cut) == (3, 0)
 
 
+def test_fifa_uses_three_attempts_no_cut():
+    cfg = AttemptConfig.for_category("FIFA")
+    assert (cfg.attempts, cfg.field_cut) == (3, 0)
+
+
 class _FakeAPI:
     def __init__(self, events):
         self._events = events

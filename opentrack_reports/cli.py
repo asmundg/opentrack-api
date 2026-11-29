@@ -1,6 +1,7 @@
 """Command-line interface for OpenTrack reports and documents."""
 
 from datetime import date, datetime
+from pathlib import Path
 from typing import Annotated, Optional
 
 import typer
@@ -11,6 +12,7 @@ from .competitors_by_club import (
 )
 from .competitors_pdf import create_pdf_from_competitors
 from .opentrack_utils import (
+    add_schedule_only_events,
     create_safe_filename,
     get_meeting_name,
     is_field_event,
@@ -63,11 +65,17 @@ def start_lists(
         Optional[str],
         typer.Option("--date", "-d", help="Filter events by date (YYYY-MM-DD)"),
     ] = None,
+    schedule: Annotated[
+        Optional[Path],
+        typer.Option("--schedule", help="schedule_events.csv; adds its FIFA rows as pages with no athletes"),
+    ] = None,
 ) -> None:
     """Generate start lists PDF for track events."""
     try:
         # Load data from source
         data = load_data_from_source(source)
+        if schedule:
+            add_schedule_only_events(data, schedule)
 
         # Validate events first - fail loudly if unrecognized events found
         print("Pre-validation of all events in dataset...")
@@ -138,6 +146,10 @@ def field_cards(
         Optional[str],
         typer.Option("--date", "-d", help="Filter events by date (YYYY-MM-DD)"),
     ] = None,
+    schedule: Annotated[
+        Optional[Path],
+        typer.Option("--schedule", help="schedule_events.csv; adds its FIFA rows as pages with no athletes"),
+    ] = None,
 ) -> None:
     """Generate field cards PDF for athletic events."""
     from .field_cards import create_field_cards, load_data_from_source
@@ -145,6 +157,8 @@ def field_cards(
     try:
         # Load data from source
         data = load_data_from_source(source)
+        if schedule:
+            add_schedule_only_events(data, schedule)
 
         # Validate events first - fail loudly if unrecognized events found
         print("Pre-validation of all events in dataset...")
