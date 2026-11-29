@@ -158,8 +158,14 @@ checkpoint still believes the earlier run finished.
 ### Order
 
 ```
-create → import-athletes → schedule → update-pbs → seed → set-implements → reports
+create → import-athletes → schedule → update-pbs → seed → set-implements → reports → publish
 ```
+
+`create` hides the competition from public and hides its results and
+competitors while it is set up. Publishing is manual: untick "Hide from public"
+on the Competition details page, and "Hide results" and "Hide competitors" on
+the Display page. Check the external entry link afterwards, since saving the
+Display page has cleared it.
 
 ### Reports
 
