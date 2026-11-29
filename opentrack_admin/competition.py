@@ -1,6 +1,7 @@
 """Competition creation and management for OpenTrack."""
 
 import logging
+import re
 import tempfile
 from dataclasses import dataclass
 from datetime import date
@@ -300,74 +301,42 @@ class CompetitionCreator:
         """Navigate to competition creation and fill basic info."""
         page = self.page
 
-        # Navigate to competition creation. We may be on a 404 page (from the
-        # existence check) so go home first; the "Competitions" link lives in
-        # the logged-in homepage nav.
         logger.debug("Navigating to competition creation form")
-        self.session.goto_home()
-        page.get_by_role("link", name="Competitions").click()
-        page.get_by_role("button", name="New Competition ").click()
+        page.goto(f"{self.session.config.base_url.rstrip('/')}/en-gb/x/new/?country=NOR")
 
-        # Fill basic info
         logger.debug("Filling basic competition info")
-        page.get_by_role("textbox", name="* Full name:").click()
-        page.get_by_role("textbox", name="* Full name:").fill(details.name)
-
-        if details.short_name:
-            page.get_by_role("textbox", name="Short name:").fill(details.short_name)
-
-        # Dates
-        logger.debug("Setting dates: %s to %s", details.start_date, details.end_date)
-        page.get_by_role("textbox", name="* Date:").fill(details.start_date.isoformat())
-        if details.end_date and details.end_date != details.start_date:
-            page.get_by_role("textbox", name="Finish Date:").fill(
-                details.end_date.isoformat()
-            )
-        else:
-            page.get_by_role("textbox", name="Finish Date:").fill(
-                details.start_date.isoformat()
-            )
-
-        # Slug
-        logger.debug("Setting slug: %s", details.slug)
-        page.get_by_role("textbox", name="* Slug:").click()
-        page.get_by_role("textbox", name="* Slug:").fill(details.slug)
-
-        # Competition type
+        page.locator("#id_name").fill(details.name)
+        page.locator("#id_date").fill(details.start_date.isoformat())
         comp_type_value = COMPETITION_TYPES.get(details.competition_type, "TRACK")
-        logger.debug("Setting competition type: %s", comp_type_value)
-        page.get_by_label("Type:").select_option(comp_type_value)
+        page.locator("#id_competition_type").select_option(comp_type_value)
 
-        # Venue (Select2 search widget, shown once the type is track or indoor)
-        if details.venue_search:
-            logger.debug("Selecting venue: %s", details.venue_search)
-            page.locator("#select2-id_venue-container").click()
-            page.get_by_role("searchbox").fill(details.venue_search)
-            highlighted_option = page.locator("li.select2-results__option--highlighted")
-            highlighted_option.wait_for(state="visible")
-            highlighted_option.click()
+        # The organiser select lists the organisations this account manages.
+        organiser = page.locator("#id_organiser option").filter(
+            has_text=re.compile(re.escape(details.organiser_search), re.I)
+        )
+        if organiser.count() != 1:
+            raise RuntimeError(
+                f"Expected one managed organiser matching {details.organiser_search!r}, "
+                f"found {organiser.count()}"
+            )
+        page.locator("#id_organiser").select_option(organiser.get_attribute("value"))
+        page.locator("#id_slug").fill(details.slug)
 
-        # Contact email
-        logger.debug("Setting contact email: %s", details.contact_email)
-        page.get_by_role("textbox", name="* Contact email:").click()
-        page.get_by_role("textbox", name="* Contact email:").fill(details.contact_email)
+        # Location is a required Google Places field that fills hidden lat/lng.
+        # ponytail: takes the first suggestion for the venue search term.
+        if not details.venue_search:
+            raise ValueError("--venue is required: it is also the competition location")
+        page.locator("#id_location").press_sequentially(details.venue_search, delay=50)
+        page.locator(".pac-item").first.click()
+        page.wait_for_function("document.querySelector('#id_lat').value !== ''", timeout=15_000)
 
-        # Organiser (uses Select2 search widget)
-        logger.debug("Selecting organiser: %s", details.organiser_search)
-        page.locator("#select2-id_organiser-container").click()
-        searchbox = page.get_by_role("searchbox")
-        searchbox.fill(details.organiser_search)
-        # Wait for the highlighted option to appear and click it
-        highlighted_option = page.locator("li.select2-results__option--highlighted")
-        highlighted_option.wait_for(state="visible")
-        highlighted_option.click()
-
-        # Create the competition. OpenTrack's submit handler may do an AJAX
-        # round-trip rather than a classic form POST/redirect, so don't let
-        # Playwright block on navigation detection — wait for the post-create
-        # page element (the "Manage entries" link) explicitly instead.
         logger.debug("Submitting competition creation form")
-        page.get_by_role("button", name="Create").nth(1).click(no_wait_after=True)
+        page.locator("#new-comp-form").get_by_role("button", name="Create", exact=True).click()
+        page.wait_for_load_state("load")
+        errors = page.locator("#new-comp-form .errorlist")
+        if errors.count():
+            raise RuntimeError(f"OpenTrack rejected the form: {' '.join(errors.all_inner_texts())}")
+        page.wait_for_url(lambda url: "/x/new/" not in url, timeout=120_000)
 
         # Wait for the post-create manage page
         logger.debug("Waiting for post-create page")
