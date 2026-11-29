@@ -26,6 +26,7 @@ from .competitors_by_club import parse_competitors_by_club
 
 # Import required functions from local modules - no fallbacks
 from .opentrack_utils import (
+    report_date_suffix,
     fetch_json_data,
     get_track_event_codes,
     is_track_event,
@@ -124,7 +125,7 @@ def create_start_lists(
             safe_meeting_name = re.sub(r"[^\w\s-]", "", safe_meeting_name)
             safe_meeting_name = re.sub(r"[\s-]+", "_", safe_meeting_name)
 
-            day_suffix = f"_day{day}" if day is not None else ""
+            day_suffix = report_date_suffix(meeting_date, day)
 
             if len(events_to_process) == 1:
                 event_code = events_to_process[0]["eventCode"]
@@ -136,7 +137,7 @@ def create_start_lists(
                     f"start_lists_multiple_{safe_meeting_name}{day_suffix}.pdf"
                 )
         else:
-            day_suffix = f"_day{day}" if day is not None else ""
+            day_suffix = report_date_suffix(meeting_date, day)
 
             if len(events_to_process) == 1:
                 event_code = events_to_process[0]["eventCode"]

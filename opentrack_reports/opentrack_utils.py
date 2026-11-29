@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import date, timedelta
 from typing import Any
 
 
@@ -229,3 +230,11 @@ def load_opentrack_data(input_source: str) -> dict[str, Any]:
         return fetch_json_data(input_source)
     else:
         return process_local_json(input_source)
+
+
+def report_date_suffix(meeting_date: str, day: int | None) -> str:
+    """Filename suffix naming the printed day: "_YYYY-MM-DD", or "_dayN" without a meet date."""
+    if meeting_date:
+        printed = date.fromisoformat(meeting_date) + timedelta(days=(day or 1) - 1)
+        return f"_{printed.isoformat()}"
+    return f"_day{day}" if day is not None else ""
