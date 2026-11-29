@@ -299,6 +299,11 @@ def parse_avoid_lane(spec: str) -> tuple[int, int]:
     return int(lane), int(min_age or 0)
 
 
+def parse_lane_order(spec: str) -> list[int]:
+    """Parse ``--lane-order`` ("5,6,7,1,2") into lane numbers, best first."""
+    return [int(lane) for lane in spec.split(",")]
+
+
 def lanes_to_avoid(results: list[dict], avoid: dict[int, int]) -> list[int]:
     """The avoided lanes that apply to a heat, least avoided first.
 
@@ -318,6 +323,7 @@ def draw_lanes(
     comp_id: str,
     track_lanes: dict[tuple[str, str], list[int]] | None = None,
     avoid_lanes: dict[int, int] | None = None,
+    lane_order: list[int] | None = None,
 ) -> tuple[int, list[tuple[str, str]]]:
     """Assign track lanes by seeding performance.
 
@@ -333,6 +339,7 @@ def draw_lanes(
 
     ``avoid_lanes`` maps a lane to the age from which it is drawn last (see
     :func:`lanes_to_avoid`).
+    ``lane_order`` replaces the straight-race order (see :func:`lane_preference`).
 
     Returns ``(units_updated, errors)`` where ``errors`` is ``(label, message)``.
     """
@@ -374,6 +381,7 @@ def draw_lanes(
                         int(event.get("lanes") or 8),
                         staggered=is_staggered(discipline),
                         avoid=lanes_to_avoid(results, avoid_lanes or {}),
+                        order=lane_order or (),
                     )
                     ordered = _by_seed_time(results)
                     for lane, row in zip(heat_lanes, ordered):

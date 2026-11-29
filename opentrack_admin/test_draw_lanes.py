@@ -2,7 +2,7 @@
 
 from shared.lanes import is_staggered, lane_preference
 
-from .sync import lanes_to_avoid, parse_avoid_lane, parse_seed_performance
+from .sync import lanes_to_avoid, parse_avoid_lane, parse_lane_order, parse_seed_performance
 
 
 def test_lane_preference_works_outwards_from_the_middle():
@@ -82,3 +82,18 @@ def test_each_avoided_lane_applies_from_its_own_age():
 def test_avoid_lane_option_takes_an_optional_minimum_age():
     assert parse_avoid_lane("4:12") == (4, 12)
     assert parse_avoid_lane("3") == (3, 0)
+
+
+def test_a_venue_lane_order_replaces_the_straight_order():
+    tromsohallen = [5, 6, 7, 1, 2, 3, 4, 8]
+    assert lane_preference(8, order=tromsohallen, avoid=[8]) == [5, 6, 7, 1, 2, 3, 4, 8]
+    assert lane_preference(8, order=tromsohallen, avoid=[4, 8]) == [5, 6, 7, 1, 2, 3, 4, 8]
+    assert lane_preference(8, order=tromsohallen, avoid=[3, 4, 8]) == [5, 6, 7, 1, 2, 3, 4, 8]
+    assert lane_preference(6, order=tromsohallen) == [5, 6, 1, 2, 3, 4]
+    # Lanes the order leaves out keep their usual place after it.
+    assert lane_preference(8, order=[5, 6]) == [5, 6, 4, 3, 2, 7, 1, 8]
+    assert lane_preference(8, staggered=True, order=tromsohallen) == [5, 6, 7, 3, 4, 8, 1, 2]
+
+
+def test_lane_order_option_is_a_comma_separated_list():
+    assert parse_lane_order("5,6,7,1,2,3,4,8") == [5, 6, 7, 1, 2, 3, 4, 8]

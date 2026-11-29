@@ -136,10 +136,12 @@ lanes outwards (4, 5, 3, 6, ...), bend races and relays keep the fastest off the
 tightest bends (5, 6, 7, ...), and distance races (600m, and 1500m up) start as
 a group at the kerb with everyone in lane 1. The 800m starts in lanes.
 
-In Tromsøhallen, pass `--avoid-lane 4:12 --avoid-lane 3:15`. Lane 4 is drawn
-last in heats with an athlete aged 12 or older, and lanes 3 and 4 in heats with
-an athlete aged 15 or older, so a heat only uses them when it needs every other
-lane. Heats of 10- and 11-year-olds keep the normal order.
+In Tromsøhallen, pass
+`--lane-order 5,6,7,1,2,3,4,8 --avoid-lane 8 --avoid-lane 4:12 --avoid-lane 3:15`.
+Heats fill lanes 5, 6 and 7 first, then 1 and 2. Lane 8 is avoided in every
+heat, lane 4 from age 12 and lane 3 from age 15, so a heat only uses those
+lanes when it needs every other lane. `--lane-order` applies to straight races,
+and `--avoid-lane` takes `LANE` or `LANE:MIN_AGE`.
 
 ```bash
 opentrack admin set-implements <opentrack-url> schedule.csv

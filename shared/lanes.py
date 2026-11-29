@@ -22,7 +22,10 @@ def is_staggered(discipline: str) -> bool:
 
 
 def lane_preference(
-    lanes: int, staggered: bool = False, avoid: Sequence[int] = ()
+    lanes: int,
+    staggered: bool = False,
+    avoid: Sequence[int] = (),
+    order: Sequence[int] = (),
 ) -> list[int]:
     """Lane numbers in seeding preference order, fastest athlete first.
 
@@ -32,12 +35,17 @@ def lane_preference(
     Staggered races draw 5, 6, 7 first, then 3, 4, 8, then 1, 2, keeping the
     fastest off the tightest bends.
 
+    ``order`` replaces the straight order with a venue's own, best lane first;
+    lanes it leaves out follow in their usual place. Staggered races ignore it.
+
     Lanes in ``avoid`` move to the end in the order given, so a heat only uses
     them when it needs every other lane, and the last one only when it needs
     them all.
     """
     if staggered:
-        order = [lane for lane in STAGGERED_LANE_ORDER if lane <= lanes]
+        ranked = [lane for lane in STAGGERED_LANE_ORDER if lane <= lanes]
     else:
-        order = sorted(range(1, lanes + 1), key=lambda lane: (abs(2 * lane - lanes - 1), lane))
-    return [lane for lane in order if lane not in avoid] + [lane for lane in avoid if lane in order]
+        straight = sorted(range(1, lanes + 1), key=lambda lane: (abs(2 * lane - lanes - 1), lane))
+        venue = [lane for lane in order if lane <= lanes]
+        ranked = venue + [lane for lane in straight if lane not in venue]
+    return [lane for lane in ranked if lane not in avoid] + [lane for lane in avoid if lane in ranked]
