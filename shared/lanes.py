@@ -1,6 +1,7 @@
 """Which lanes a track race prefers, shared by the lane plan and the lane draw."""
 
 import re
+from collections.abc import Sequence
 
 # Lane preference for staggered races, best-seeded first: the outer three, then
 # the inner pair plus lane 8, and finally the two tightest bends.
@@ -21,7 +22,7 @@ def is_staggered(discipline: str) -> bool:
 
 
 def lane_preference(
-    lanes: int, staggered: bool = False, avoid: frozenset[int] | set[int] = frozenset()
+    lanes: int, staggered: bool = False, avoid: Sequence[int] = ()
 ) -> list[int]:
     """Lane numbers in seeding preference order, fastest athlete first.
 
@@ -31,11 +32,12 @@ def lane_preference(
     Staggered races draw 5, 6, 7 first, then 3, 4, 8, then 1, 2, keeping the
     fastest off the tightest bends.
 
-    Lanes in ``avoid`` move to the end, so a heat only uses them when it needs
-    every other lane.
+    Lanes in ``avoid`` move to the end in the order given, so a heat only uses
+    them when it needs every other lane, and the last one only when it needs
+    them all.
     """
     if staggered:
         order = [lane for lane in STAGGERED_LANE_ORDER if lane <= lanes]
     else:
         order = sorted(range(1, lanes + 1), key=lambda lane: (abs(2 * lane - lanes - 1), lane))
-    return sorted(order, key=lambda lane: lane in avoid)
+    return [lane for lane in order if lane not in avoid] + [lane for lane in avoid if lane in order]

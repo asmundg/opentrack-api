@@ -2,7 +2,7 @@
 
 from shared.lanes import is_staggered, lane_preference
 
-from .sync import lanes_to_avoid, parse_seed_performance
+from .sync import lanes_to_avoid, parse_avoid_lane, parse_seed_performance
 
 
 def test_lane_preference_works_outwards_from_the_middle():
@@ -60,16 +60,25 @@ def test_fastest_gets_the_middle_lane_and_unseeded_go_outside():
     assert lanes == {"23": 4, "15": 5, "17": 3, "26": 6}
 
 
-def test_avoided_lanes_are_drawn_last():
-    assert lane_preference(8, avoid={4}) == [5, 3, 6, 2, 7, 1, 8, 4]
-    assert lane_preference(8, staggered=True, avoid={4}) == [5, 6, 7, 3, 8, 1, 2, 4]
+def test_avoided_lanes_are_drawn_last_in_the_given_order():
+    assert lane_preference(8, avoid=[4]) == [5, 3, 6, 2, 7, 1, 8, 4]
+    assert lane_preference(8, avoid=[3, 4]) == [5, 6, 2, 7, 1, 8, 3, 4]
+    assert lane_preference(8, staggered=True, avoid=[4]) == [5, 6, 7, 3, 8, 1, 2, 4]
 
 
-def test_heats_of_ten_and_eleven_year_olds_may_use_avoided_lanes():
+def test_each_avoided_lane_applies_from_its_own_age():
     def rows(*categories):
         return [{"category": c} for c in categories]
 
-    assert lanes_to_avoid(rows("J6", "G10", "J11"), {4}) == set()
-    assert lanes_to_avoid(rows("G11", "J12"), {4}) == {4}
-    assert lanes_to_avoid(rows("G17", "KS"), {4}) == {4}
-    assert lanes_to_avoid(rows("G10"), set()) == set()
+    tromsohallen = {4: 12, 3: 15}
+    assert lanes_to_avoid(rows("J6", "G10", "J11"), tromsohallen) == []
+    assert lanes_to_avoid(rows("G11", "J12"), tromsohallen) == [4]
+    assert lanes_to_avoid(rows("G14"), tromsohallen) == [4]
+    assert lanes_to_avoid(rows("G14", "J15"), tromsohallen) == [3, 4]
+    assert lanes_to_avoid(rows("G17", "KS"), tromsohallen) == [3, 4]
+    assert lanes_to_avoid(rows("G10"), {}) == []
+
+
+def test_avoid_lane_option_takes_an_optional_minimum_age():
+    assert parse_avoid_lane("4:12") == (4, 12)
+    assert parse_avoid_lane("3") == (3, 0)

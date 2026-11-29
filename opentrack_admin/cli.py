@@ -308,7 +308,7 @@ def seed(
     field: Annotated[bool, typer.Option("--field/--no-field", help="Seed field start lists")] = True,
     lanes: Annotated[bool, typer.Option("--lanes/--no-lanes", help="Draw track lanes by seed time")] = True,
     track_lanes: Annotated[Optional[Path], typer.Option("--track-lanes", help="*_track_lanes.csv from `scheduler from-events`; keeps the gutter lanes hurdle setups and block starts need")] = None,
-    avoid_lane: Annotated[Optional[list[int]], typer.Option("--avoid-lane", help="Lane to draw last unless every athlete in the heat is 11 or younger (Tromsøhallen: 4). Repeatable.")] = None,
+    avoid_lane: Annotated[Optional[list[str]], typer.Option("--avoid-lane", help="LANE or LANE:MIN_AGE: draw the lane last in heats with an athlete of that age or older (Tromsøhallen: 4:12 and 3:15). Repeatable.")] = None,
     verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Enable verbose/debug logging")] = False,
 ) -> None:
     """Fetch start lists in random order, then draw track lanes by seed time.
@@ -376,7 +376,7 @@ def seed(
 
     lane_errors: list[tuple[str, str]] = []
     if drawing:
-        drawn, lane_errors = sync.draw_lanes(api, comp_id, lane_plan, frozenset(avoid_lane or ()))
+        drawn, lane_errors = sync.draw_lanes(api, comp_id, lane_plan, dict(sync.parse_avoid_lane(a) for a in avoid_lane or ()))
         print(f"✅ Drew lanes by seed time for {drawn} heat(s)")
 
     # Re-seeding rebuilds the heats, so re-assert the combined names last:

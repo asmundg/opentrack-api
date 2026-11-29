@@ -293,23 +293,31 @@ def parse_track_lane_csv(path: Path) -> dict[tuple[str, str], list[int]]:
     return lanes
 
 
-# Heats where every athlete is this age or younger may use avoided lanes.
-AVOIDED_LANES_EXEMPT_MAX_AGE = 11
+def parse_avoid_lane(spec: str) -> tuple[int, int]:
+    """Parse ``--avoid-lane`` as ``LANE`` or ``LANE:MIN_AGE`` into ``(lane, min_age)``."""
+    lane, _, min_age = spec.partition(":")
+    return int(lane), int(min_age or 0)
 
 
-def lanes_to_avoid(results: list[dict], avoid: set[int] | frozenset[int]) -> set[int]:
-    """The avoided lanes that apply to a heat, judged by each athlete's own age class."""
+def lanes_to_avoid(results: list[dict], avoid: dict[int, int]) -> list[int]:
+    """The avoided lanes that apply to a heat, least avoided first.
+
+    ``avoid`` maps a lane to the age from which it is avoided. The heat's
+    oldest athlete decides, judged by each athlete's own age class; senior
+    classes count as older than any threshold. A lane avoided from a lower age
+    is avoided more widely, so it comes last and is used last.
+    """
     ages = [get_category_age(r.get("category") or "") for r in results]
-    if all(age is not None and age <= AVOIDED_LANES_EXEMPT_MAX_AGE for age in ages):
-        return set()
-    return set(avoid)
+    oldest = max((age if age is not None else 999 for age in ages), default=0)
+    applies = [lane for lane, min_age in avoid.items() if oldest >= min_age]
+    return sorted(applies, key=lambda lane: -avoid[lane])
 
 
 def draw_lanes(
     api: OpenTrackAPI,
     comp_id: str,
     track_lanes: dict[tuple[str, str], list[int]] | None = None,
-    avoid_lanes: frozenset[int] = frozenset(),
+    avoid_lanes: dict[int, int] | None = None,
 ) -> tuple[int, list[tuple[str, str]]]:
     """Assign track lanes by seeding performance.
 
@@ -323,8 +331,8 @@ def draw_lanes(
     covers to the planned lanes, so hurdle setups and block starts keep their
     gutter lanes. Seeding still decides who gets which lane within a band.
 
-    ``avoid_lanes`` are drawn last in heats with an athlete older than
-    ``AVOIDED_LANES_EXEMPT_MAX_AGE`` (see :func:`lanes_to_avoid`).
+    ``avoid_lanes`` maps a lane to the age from which it is drawn last (see
+    :func:`lanes_to_avoid`).
 
     Returns ``(units_updated, errors)`` where ``errors`` is ``(label, message)``.
     """
@@ -365,7 +373,7 @@ def draw_lanes(
                     heat_lanes = lane_preference(
                         int(event.get("lanes") or 8),
                         staggered=is_staggered(discipline),
-                        avoid=lanes_to_avoid(results, avoid_lanes),
+                        avoid=lanes_to_avoid(results, avoid_lanes or {}),
                     )
                     ordered = _by_seed_time(results)
                     for lane, row in zip(heat_lanes, ordered):
