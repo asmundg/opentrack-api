@@ -55,43 +55,43 @@ opentrack scheduler fetch-participants https://isonen.no/event/<event-id>/ -o pa
 This is the same "Last ned deltakerliste" export as the web UI (Standard,
 Excel), fetched through iSonen's GraphQL API.
 
+Lay out the timetable by hand in `schedule_events.csv`: one row per event group
+with its merged categories, venue, and start and end time. There is no
+automatic solver. The `track-meet-layout` skill (`.claude/skills/track-meet-layout/`)
+seeds a first layout and lists every conflict in one pass. Validate each
+revision and render the schedule with `from-events`:
+
 ```bash
-opentrack scheduler schedule <isonen xlsx> --date <date> --start-hour <start> --arena <arena> --max-duration <duration>
+opentrack scheduler from-events participants.xlsx schedule_events.csv \
+    --arena <arena> --date <DD.MM.YYYY>
 ```
+
+`from-events` stops at the first hard-constraint violation. When the layout
+passes, it writes the HTML schedule grid. For hurdle events it also writes the
+hurdle setup plan and `<schedule>_track_lanes.csv`.
 
 If you do not have enough officials to run all field venues in parallel, declare
 groups of event types that share officials/equipment with `--shared`. Each group
 is comma-separated, and the flag can be repeated:
 
 ```bash
-opentrack scheduler schedule <isonen xlsx> ... --shared jt,dt,ht --shared hj,lj
+opentrack scheduler from-events participants.xlsx schedule_events.csv ... \
+    --shared jt,dt,ht --shared hj,lj
 ```
 
-Events inside a shared group will be scheduled sequentially rather than in
-parallel. The shared constraint is additive: a Lengde event with `--shared hj,lj`
-still conflicts with a Tresteg event at the jumping pit *and* with a Høyde event
-at the shared-officials bucket. The display still shows each event under its
-natural venue. Pass the same `--shared` groups to `from-events` to keep the
-constraint validator in sync.
+Events inside a shared group must run one after another. The shared constraint
+is additive: a Lengde event with `--shared hj,lj` still conflicts with a Tresteg
+event at the jumping pit *and* with a Høyde event at the shared-officials
+bucket. The display still shows each event under its natural venue.
 
-If you also want to avoid impractical back-and-forth between event types at the
-same venue (e.g. discus, hammer, discus, hammer at the throwing circle), add
-`--sticky`:
+`--sticky` (on by default) requires events of the same type to form a contiguous
+block per venue, which rules out discus, hammer, discus at the throwing circle.
+Track is exempt, because its ordering rules already decide the order. Lengde
+and Høyde are exempt too (see `scheduler/CONSTRAINTS.md`). Pass `--no-sticky`
+to turn the check off.
 
-```bash
-opentrack scheduler schedule <isonen xlsx> ... --shared jt,dt,ht --sticky
-```
-
-`--sticky` makes events of the same type form a contiguous block per venue
-(track is exempt; it has its own ordering rules). Pass the same flag to
-`from-events` to validate manually edited schedules under the same rule. It is
-a hard constraint, so very tight `--max-duration` budgets may become infeasible.
-
-Make adjustments in schedule_events.csv, then recompute
-
-```bash
-opentrack scheduler from-events <schedule_events.csv> --mix-genders
-```
+`opentrack scheduler from-events --help` lists the options that relax checks
+for a particular meet, such as `--allow-conflicts` and `--swap-same-distance`.
 
 ### Sync events
 

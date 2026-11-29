@@ -192,15 +192,14 @@ def schedule_from_events(
             "--shared",
             help="Comma-separated event types that share a venue/officials and cannot "
                  "run in parallel (e.g. 'jt,dt,ht'). Repeat for multiple groups. "
-                 "Must match what was used for the original schedule.",
+                 "Must match the meet's officials setup.",
         ),
     ] = None,
     sticky: Annotated[
         bool,
         typer.Option(
             "--sticky/--no-sticky",
-            help="Validate that event types form contiguous blocks per venue. "
-                 "Pass the same value used for the original schedule.",
+            help="Validate that event types form contiguous blocks per venue.",
         ),
     ] = True,
     allow_conflicts: Annotated[

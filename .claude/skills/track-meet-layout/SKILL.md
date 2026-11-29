@@ -1,6 +1,6 @@
 ---
 name: track-meet-layout
-description: Lay out a track-and-field meet timetable into a schedule_events.csv for the opentrack scheduler, packing events to avoid venue and athlete conflicts with an efficient, well-merged layout. Use when building or adjusting a meet schedule by hand instead of (or after) the Z3 solver, when resolving scheduling conflicts, compacting a timetable, or whenever the user mentions schedule_events.csv, the `from-events` command, event/heat layout, or scheduling a track meet from an Isonen participant XLSX.
+description: Lay out a track-and-field meet timetable into a schedule_events.csv for the opentrack scheduler, packing events to avoid venue and athlete conflicts with an efficient, well-merged layout. Use when building or adjusting a meet schedule by hand, when resolving scheduling conflicts, compacting a timetable, or whenever the user mentions schedule_events.csv, the `from-events` command, event/heat layout, or scheduling a track meet from an Isonen participant XLSX.
 ---
 
 # Track-meet event-schedule layout
